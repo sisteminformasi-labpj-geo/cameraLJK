@@ -30,7 +30,7 @@ input,select{font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radi
 </style></head><body>
 <header><h1>Koreksi Ujian Otomatis · True/False</h1><small>125 butir · 25 soal · berjalan sepenuhnya di browser</small></header>
 <div class="w">
-<div class="card"><b>Pengaturan penilaian</b>
+<div class="card" style="display:none"><b>Pengaturan penilaian</b>
 <div class="row" style="margin-top:8px">
 <label>Mode <select id="cm"><option value="sub">Per sub-pernyataan (125)</option><option value="soal">Per nomor soal (25)</option></select></label>
 <span id="o1" class="row"><label>Benar <input id="bp" type="number" value="1" step="0.5" style="width:64px"></label>
@@ -50,8 +50,8 @@ input,select{font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radi
 </section>
 
 <section id="t3" class="tab">
-<div class="card"><div class="row" style="margin-bottom:8px"><b>Rekap nilai</b><input id="q" placeholder="Cari nama/NIU"><span id="sum" class="mu"></span></div><div class="wrap"><table id="rt"></table></div></div>
-<div class="card"><b>Distribusi nilai</b><div id="ds" style="margin-top:22px"></div></div>
+<div class="card"><div class="row" style="margin-bottom:8px"><b>Rekap hasil koreksi</b><input id="q" placeholder="Cari nama/NIU"><span id="sum" class="mu"></span></div><div class="wrap"><table id="rt"></table></div></div>
+<div class="card"><b>Distribusi jumlah benar (% dari 125 butir)</b><div id="ds" style="margin-top:22px"></div></div>
 <div class="card"><b>Analisis butir soal</b> <span class="mu">p = tingkat kesulitan (proporsi benar), D = daya pembeda (27% atas − 27% bawah)</span><div class="wrap" style="margin-top:8px"><table id="an"></table></div></div>
 </section></div>
 
@@ -67,9 +67,7 @@ function grid(el,data,set,cmp){el.innerHTML="";COLS.forEach(c=>{const d=document
 if(cmp)r.classList.add(v==null||v==="x"?"x":v===cmp[id]?"ok":"bad");
 r.innerHTML="<span>"+id+"</span>";[true,false].forEach(t=>{const b=document.createElement("button");b.className="b"+(v===t?" on":"");b.setAttribute("aria-label",id+(t?" True":" False"));b.onclick=()=>{data[id]=v===t?null:t;set&&set();grid(el,data,set,cmp)};r.append(b)});d.append(r)});el.append(d)})}
 const cfg=()=>({m:$("#cm").value,bp:+$("#bp").value||1,wp:$("#mn").checked?-1:0,sm:$("#sm").value});
-function score(p){const g=cfg(),c={};let s=0;ids.forEach(i=>{const a=p.a[i],ok=a===key[i];c[i]=ok?1:0;s+=ok?g.bp:(a===true||a===false?g.wp:0)});
-if(g.m=="sub")return{c,f:Math.max(0,s/(125*g.bp)*100)};
-let t=0;for(let q=1;q<=25;q++){const n=[...L].filter(x=>c[q+x]).length;t+=g.sm=="all"?(n==5?4:0):n/5*4}return{c,f:t}}
+function score(p){const c={};let ok=0,bad=0;ids.forEach(i=>{const a=p.a[i];c[i]=a===key[i]?1:0;if(c[i])ok++;else if(a===true||a===false)bad++});return{c,ok,bad,blank:125-ok-bad,f:ok}}
 const scored=()=>parts.map(p=>({...p,...score(p)}));
 function save(){const r=$("#sm");}
 function kgrid(){grid($("#kg"),key)}
@@ -93,26 +91,46 @@ rows.forEach(r=>{const o={};for(const k in r)o[k.trim().toLowerCase()]=r[k];cons
 const Y={0:{1:526,2:658,3:790,4:924,5:1036},1:{5:154,6:264,7:396,8:528,9:658,10:790,11:922,12:1034},2:{12:156,13:266,14:398,15:528,16:660,17:790,18:922,19:1034},3:{19:156,20:266,21:398,22:530,23:660,24:792,25:924}};
 const TX=[164,365,541,717],FX=[209,409,585,761],NX=[139,160,183,206,229,251];
 function pos(id,ci){const q=parseInt(id);return[TX[ci],FX[ci],Y[ci][q]+L.indexOf(id.slice(-1))*22]}
+const REF=[83,192,84,304,84,414,85,524,85,635,84,746,84,857,84,969,83,1081,286,196,286,308,287,418,288,527,288,637,288,746,288,856,287,967,286,1078,463,198,463,309,464,419,464,528,464,638,464,746,464,856,464,967,465,1078,640,200,640,310,640,420,639,530,640,638,640,747,640,857,641,968,642,1079,818,198,817,310,816,420,816,530,816,639,816,749,817,859,818,969,819,1080].reduce((a,v,i,r)=>i%2?a:a.concat([[v,r[i+1]]]),[]);
+function norm(gy,W,H){const B=24,gw=Math.ceil(W/B),gh=Math.ceil(H/B),bm=new Float32Array(gw*gh);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=((y/B)|0)*gw+((x/B)|0),v=gy[y*W+x];if(v>bm[k])bm[k]=v}
+const sm=new Float32Array(gw*gh);for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){let s=0,n=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const a=i+di,b=j+dj;if(a>=0&&b>=0&&a<gw&&b<gh){s+=bm[b*gw+a];n++}}sm[j*gw+i]=s/n}
+const o=new Float32Array(W*H);
+for(let y=0;y<H;y++){const fy=Math.min(gh-1,Math.max(0,y/B-.5)),j0=Math.floor(fy),j1=Math.min(gh-1,j0+1),ty=fy-j0;for(let x=0;x<W;x++){const fx=Math.min(gw-1,Math.max(0,x/B-.5)),i0=Math.floor(fx),i1=Math.min(gw-1,i0+1),tx=fx-i0,bg=(sm[j0*gw+i0]*(1-tx)+sm[j0*gw+i1]*tx)*(1-ty)+(sm[j1*gw+i0]*(1-tx)+sm[j1*gw+i1]*tx)*ty;o[y*W+x]=Math.min(255,gy[y*W+x]*255/Math.max(bg,40))}}return o}
+function homog(S,D){const A=[],b=[];S.forEach(([x,y],k)=>{const[u,v]=D[k];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)});
+const M=[];for(let r=0;r<8;r++){const row=[];for(let c=0;c<8;c++){let s=0;for(let k=0;k<A.length;k++)s+=A[k][r]*A[k][c];row.push(s)}let s=0;for(let k=0;k<A.length;k++)s+=A[k][r]*b[k];row.push(s);M.push(row)}
+for(let i=0;i<8;i++){let p=i;for(let r=i+1;r<8;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;[M[i],M[p]]=[M[p],M[i]];if(Math.abs(M[i][i])<1e-12)return null;for(let r=0;r<8;r++)if(r!=i){const f=M[r][i]/M[i][i];for(let c=i;c<9;c++)M[r][c]-=f*M[i][c]}}
+return M.map((r,i)=>r[8]/r[i]).concat(1)}
+const ap=(H,x,y)=>{const d=H[6]*x+H[7]*y+H[8];return[(H[0]*x+H[1]*y+H[2])/d,(H[3]*x+H[4]*y+H[5])/d]};
+function fit(mk){if(mk.length<4)return null;const angs=[];
+for(const a of mk){let bd=1e9,ba=null;for(const b of mk){const dx=b[0]-a[0],dy=b[1]-a[1];if(dy>0&&Math.abs(dx)<.35*dy&&dy<bd){bd=dy;ba=Math.atan2(dx,dy)}}if(ba!==null)angs.push(ba)}
+angs.sort((p,q)=>p-q);const th=angs.length?angs[angs.length>>1]:0,co=Math.cos(th),si=Math.sin(th),rm=mk.map(m=>[m[0]*co-m[1]*si,m[0]*si+m[1]*co]);
+const c=f=>mk[rm.reduce((b,r,k)=>f(r)<f(rm[b])?k:b,0)],rc=[[84,192],[818,197],[83,1081],[819,1080]],D=[c(m=>m[0]+m[1]),c(m=>-m[0]+m[1]),c(m=>m[0]-m[1]),c(m=>-m[0]-m[1])];
+let H=homog(rc,D),n=0;if(!H)return null;
+for(const tol of[30,14,8]){const e=ap(H,818,197),o=ap(H,84,192),s=Math.hypot(e[0]-o[0],e[1]-o[1])/734,sr=[],dr=[],used=new Set();
+for(const r of REF){const q=ap(H,r[0],r[1]);let best=-1,bd=tol*s;mk.forEach((m,k)=>{const d=Math.hypot(m[0]-q[0],m[1]-q[1]);if(d<bd&&!used.has(k)){bd=d;best=k}});if(best>=0){used.add(best);sr.push(r);dr.push(mk[best])}}
+if(sr.length<8)return null;H=homog(sr,dr);if(!H)return null;n=sr.length}return{H,n}}
 function omr(img,name){const W=908,H=Math.round(img.height*W/img.width),cv=document.createElement("canvas");cv.width=W;cv.height=H;const x=cv.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0,W,H);
-const d=x.getImageData(0,0,W,H).data,gy=new Uint8Array(W*H),bn=new Uint8Array(W*H);for(let i=0;i<W*H;i++){gy[i]=(d[4*i]*.3+d[4*i+1]*.59+d[4*i+2]*.11);bn[i]=gy[i]<110}
-const seen=new Uint8Array(W*H),mk=[];
-for(let s=0;s<W*H;s++){if(!bn[s]||seen[s])continue;const st=[s];seen[s]=1;let a=0,x0=W,x1=0,y0=H,y1=0;while(st.length){const p=st.pop(),px=p%W,py=(p/W)|0;a++;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;for(const q of[p-1,p+1,p-W,p+W])if(q>=0&&q<W*H&&bn[q]&&!seen[q]){seen[q]=1;st.push(q)}}
-const w=x1-x0+1,h=y1-y0+1;if(a>100&&a<800&&w>9&&w<32&&Math.abs(w-h)<6&&a/(w*h)>.8)mk.push([(x0+x1)/2,(y0+y1)/2])}
-if(mk.length<4)throw Error("penanda sudut tidak ditemukan");
-const mnx=Math.min(...mk.map(m=>m[0])),mxx=Math.max(...mk.map(m=>m[0])),Ls=mk.filter(m=>m[0]<mnx+45),Rs=mk.filter(m=>m[0]>mxx-45),by=(a,f)=>a.reduce((p,c)=>f(c[1],p[1])?c:p),
-TL=by(Ls,(a,b)=>a<b),BL=by(Ls,(a,b)=>a>b),TR=by(Rs,(a,b)=>a<b),BR=by(Rs,(a,b)=>a>b),sc=(mxx-mnx)/733;
-const P=(rx,ry)=>{const u=(rx-85)/733,v=(ry-190)/890;return[0,1].map(k=>(1-u)*(1-v)*TL[k]+u*(1-v)*TR[k]+(1-u)*v*BL[k]+u*v*BR[k])};
-const fill=(rx,ry)=>{const[cx,cy]=P(rx,ry),r=5*sc;let n=0,t=0;for(let yy=Math.floor(cy-r);yy<=cy+r;yy++)for(let xx=Math.floor(cx-r);xx<=cx+r;xx++)if((xx-cx)**2+(yy-cy)**2<=r*r&&xx>=0&&yy>=0&&xx<W&&yy<H){t++;n+=255-gy[yy*W+xx]}return t?n/t:0};
-const a={};let doubt=0;
-COLS.forEach((c,ci)=>c.forEach(id=>{const[tx,fx,y]=pos(id,ci),t=fill(tx,y),f=fill(fx,y);let v=null,col="#eab308";const mx=Math.max(t,f),mn=Math.min(t,f);
-if(mx<60){}else if(mn>=110)doubt++;else if(mx-mn>=70)v=t>f;else doubt++;
+const d=x.getImageData(0,0,W,H).data,g0=new Float32Array(W*H);for(let i=0;i<W*H;i++)g0[i]=d[4*i]*.3+d[4*i+1]*.59+d[4*i+2]*.11;
+const g=norm(g0,W,H),seen=new Uint8Array(W*H),mk=[];
+for(let s=0;s<W*H;s++){if(g[s]>=110||seen[s])continue;const st=[s];seen[s]=1;let a=0,x0=W,x1=0,y0=H,y1=0;
+while(st.length){const p=st.pop(),px=p%W,py=(p/W)|0;a++;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;
+const nb=[];if(px>0)nb.push(p-1);if(px<W-1)nb.push(p+1);if(py>0)nb.push(p-W);if(py<H-1)nb.push(p+W);for(const q of nb)if(!seen[q]&&g[q]<110){seen[q]=1;st.push(q)}}
+const w=x1-x0+1,h=y1-y0+1;if(a>100&&a<800&&w>9&&w<32&&h>9&&h<32&&Math.abs(w-h)<6&&a/(w*h)>.65)mk.push([(x0+x1)/2,(y0+y1)/2])}
+const f=fit(mk);if(!f)throw Error("penanda hitam tidak cukup terdeteksi. Pastikan seluruh lembar dan keempat sudut terlihat, posisi tegak.");
+const Hm=f.H,dk=(rx,ry)=>{const[cx,cy]=ap(Hm,rx,ry),[ex,ey]=ap(Hm,rx+10,ry),r=5*Math.hypot(ex-cx,ey-cy)/10;let s=0,t=0;
+for(let yy=Math.floor(cy-r)-1;yy<=cy+r+1;yy++)for(let xx=Math.floor(cx-r)-1;xx<=cx+r+1;xx++)if((xx-cx)**2+(yy-cy)**2<=r*r){s+=255-g[Math.min(H-1,Math.max(0,yy))*W+Math.min(W-1,Math.max(0,xx))];t++}return t?s/t:0};
+const tf=[];COLS.forEach((c,ci)=>c.forEach(id=>{const[tx,fx,y]=pos(id,ci);tf.push([id,dk(tx,y),dk(fx,y),tx,fx,y])}));
+const mxs=tf.map(v=>Math.max(v[1],v[2])).sort((p,q)=>p-q),top=mxs.slice(mxs.length>>1),hi=Math.max(60,top[top.length>>1]),a={};let doubt=0;
+tf.forEach(([id,t,fl,tx,fx,y])=>{const mx=Math.max(t,fl),mn=Math.min(t,fl);let v=null,col="#eab308";
+if(mx<.25*hi){}else if(mn>=.5*hi)doubt++;else if(mx-mn>=.3*hi)v=t>fl;else doubt++;
 a[id]=v;if(v===true||v===false)col=v===key[id]?"#16a34a":"#dc2626";
-const[p1,q1]=P(tx-11,y-9.5),[p2]=P(fx+11,y);x.strokeStyle=col;x.lineWidth=2;x.strokeRect(p1,q1,p2-p1,19*sc)}));
-let niu="";for(let c=0;c<6;c++){let b=-1,bv=100;for(let dg=0;dg<10;dg++){const v=fill(NX[c],238+dg*22.1);if(v>bv){bv=v;b=dg}}niu+=b<0?"?":b}
-return{cv,p:{niu,nama:name,a},doubt}}
+x.strokeStyle=col;x.lineWidth=2;x.beginPath();[[tx-11,y-10],[fx+11,y-10],[fx+11,y+10],[tx-11,y+10]].forEach(([u,w],k)=>{const q=ap(Hm,u,w);k?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1])});x.closePath();x.stroke()});
+let niu="";for(let c=0;c<6;c++){const v=[];for(let dg=0;dg<10;dg++)v.push(dk(NX[c],238+dg*22.2));const m=Math.max(...v),b=v.indexOf(m),s2=[...v].sort((p,q)=>q-p)[1];niu+=m>.4*hi&&m-s2>.25*hi?b:"?"}
+return{cv,p:{niu,nama:name,a},doubt,n:f.n}}
 $("#fa").onchange=async e=>{$("#st").textContent="Memproses…";$("#st").className="mu";let ok=0;
 for(const f of e.target.files){try{const img=await createImageBitmap(f),r=omr(img,f.name.replace(/\.\w+$/,""));parts.push(r.p);ok++;
-const w=document.createElement("div");w.append(r.cv);const c=document.createElement("div");c.className="mu";c.textContent=f.name+" · NIU "+r.p.niu+" · skor "+score(r.p).f.toFixed(1)+(r.doubt?" · "+r.doubt+" butir ragu":"");w.append(c);$("#rs").prepend(w)}catch(x){const w=document.createElement("div");w.className="err";w.textContent=f.name+": "+x.message;$("#rs").prepend(w)}}
+const w=document.createElement("div");w.append(r.cv);const c=document.createElement("div");c.className="mu";c.textContent=f.name+" · NIU "+r.p.niu+" · benar "+score(r.p).ok+" · salah "+score(r.p).bad+" · kosong/ganda "+score(r.p).blank+(r.doubt?" · "+r.doubt+" butir perlu dicek":"")+" · penanda "+r.n+"/45";w.append(c);$("#rs").prepend(w)}catch(x){const w=document.createElement("div");w.className="err";w.textContent=f.name+": "+x.message;$("#rs").prepend(w)}}
 $("#st").textContent=ok+" lembar diproses. Periksa overlay; koreksi lewat tombol Edit pada tabel peserta.";refresh()};
 /* Kamera */
 let stm=null,cn=0;
@@ -125,14 +143,14 @@ for(let i=0;i<d.length;i+=4){const g=Math.max(0,Math.min(255,(d[i]*.3+d[i+1]*.59
 c.toBlob(b=>$("#fa").onchange({target:{files:[new File([b],"kamera-"+(++cn)+".jpg",{type:"image/jpeg"})]}}),"image/jpeg",.92)};
 /* tabel & rekap */
 function refresh(){$("#pc").textContent="Peserta ("+parts.length+")";const S=scored();
-$("#pt").innerHTML="<tr><th>NIU<th>Nama<th>Nilai<th></tr>"+S.map((p,i)=>`<tr><td>${esc(p.niu)}<td>${esc(p.nama)}<td>${p.f.toFixed(1)}<td><button class="btn" onclick="editP(${i})">Edit</button> <button class="btn" onclick="parts.splice(${i},1);refresh()">Hapus</button></tr>`).join("");
+$("#pt").innerHTML="<tr><th>NIU<th>Nama<th>Benar<th>Salah<th>Kosong/ganda<th></tr>"+S.map((p,i)=>`<tr><td>${esc(p.niu)}<td>${esc(p.nama)}<td>${p.ok}<td>${p.bad}<td>${p.blank}<td><button class="btn" onclick="editP(${i})">Edit</button> <button class="btn" onclick="parts.splice(${i},1);refresh()">Hapus</button></tr>`).join("");
 if(!$("#t3").classList.contains("on"))return;
 const q=$("#q").value.toLowerCase(),R=S.filter(p=>(p.nama+p.niu).toLowerCase().includes(q)).sort((a,b)=>{const x=a[sortK],y=b[sortK];return(typeof x=="string"?x.localeCompare(y):x-y)*sortD});
-$("#rt").innerHTML='<tr><th data-k="niu">NIU<th data-k="nama">Nama<th data-k="f">Nilai</tr>'+R.map(p=>`<tr><td>${esc(p.niu)}<td>${esc(p.nama)}<td>${p.f.toFixed(1)}</tr>`).join("");
+$("#rt").innerHTML='<tr><th data-k="niu">NIU<th data-k="nama">Nama<th data-k="ok">Benar<th data-k="bad">Salah<th data-k="blank">Kosong/ganda</tr>'+R.map(p=>`<tr><td>${esc(p.niu)}<td>${esc(p.nama)}<td>${p.ok}<td>${p.bad}<td>${p.blank}</tr>`).join("");
 document.querySelectorAll("#rt th").forEach(h=>h.onclick=()=>{sortD=sortK==h.dataset.k?-sortD:1;sortK=h.dataset.k;refresh()});
-const n=S.length,avg=n?S.reduce((a,p)=>a+p.f,0)/n:0;$("#sum").textContent=n?`n=${n} · rata-rata ${avg.toFixed(1)} · min ${Math.min(...S.map(p=>p.f)).toFixed(1)} · maks ${Math.max(...S.map(p=>p.f)).toFixed(1)}`:"Belum ada data";
-const bins=Array(10).fill(0);S.forEach(p=>bins[Math.min(9,Math.floor(p.f/10))]++);const mx=Math.max(1,...bins);
-$("#ds").innerHTML='<div class="bars">'+bins.map(b=>`<div style="height:${b/mx*100}%"><b>${b}</b></div>`).join("")+'</div><div class="lb">'+bins.map((_,i)=>`<span>${i*10}–${i==9?100:i*10+9}</span>`).join("")+"</div>";
+const n=S.length,avg=n?S.reduce((a,p)=>a+p.f,0)/n:0;$("#sum").textContent=n?`n=${n} · rata-rata benar ${avg.toFixed(1)} dari 125 · min ${Math.min(...S.map(p=>p.f))} · maks ${Math.max(...S.map(p=>p.f))}`:"Belum ada data";
+const bins=Array(10).fill(0);S.forEach(p=>bins[Math.min(9,Math.floor(p.f/125*10))]++);const mx=Math.max(1,...bins);
+$("#ds").innerHTML='<div class="bars">'+bins.map(b=>`<div style="height:${b/mx*100}%"><b>${b}</b></div>`).join("")+'</div><div class="lb">'+bins.map((_,i)=>`<span>${i*10}–${i==9?100:i*10+9}%</span>`).join("")+"</div>";
 const o=[...S].sort((a,b)=>b.f-a.f),k=Math.max(1,Math.round(n*.27)),H=o.slice(0,k),Lw=o.slice(-k),pr=(arr,i)=>arr.length?arr.reduce((a,p)=>a+p.c[i],0)/arr.length:0,pd=i=>pr(S,i).toFixed(2)+" / "+(pr(H,i)-pr(Lw,i)).toFixed(2);
 let h="<tr><th>No<th>Soal p / D"+[...L].map(s=>"<th>"+s+" p / D").join("")+"</tr>";
 if(n)for(let qn=1;qn<=25;qn++){const sub=[...L].map(s=>qn+s),pq=sub.reduce((a,i)=>a+pr(S,i),0)/5,dq=sub.reduce((a,i)=>a+pr(H,i)-pr(Lw,i),0)/5;h+=`<tr><td>${qn}<td><b>${pq.toFixed(2)} / ${dq.toFixed(2)}</b>`+sub.map(i=>"<td>"+pd(i)).join("")+"</tr>"}
